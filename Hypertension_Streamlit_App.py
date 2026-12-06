@@ -2,7 +2,6 @@ from pathlib import Path
 
 import pandas as pd
 import plotly.express as px
-import plotly.graph_objects as go
 import streamlit as st
 
 st.set_page_config(
@@ -25,8 +24,6 @@ CATEGORY_COLUMNS = [
     "Hypertension", "Age_Group", "BMI_Category",
 ]
 
-DERIVED_NUMERIC_COLUMNS = ["Pulse_Pressure_mmHg", "Mean_Arterial_Pressure_mmHg"]
-ANALYSIS_NUMERIC_COLUMNS = NUMERIC_COLUMNS + DERIVED_NUMERIC_COLUMNS
 
 
 @st.cache_data
@@ -85,12 +82,6 @@ if missing_columns:
     st.error("The CSV is missing required columns: " + ", ".join(missing_columns))
     st.stop()
 
-# Feature engineering: descriptive measures derived from the supplied BP readings.
-# Pulse pressure = SBP - DBP; estimated mean arterial pressure = DBP + (pulse pressure / 3).
-df["Pulse_Pressure_mmHg"] = df["Systolic_BP_mmHg"] - df["Diastolic_BP_mmHg"]
-df["Mean_Arterial_Pressure_mmHg"] = (
-    df["Diastolic_BP_mmHg"] + df["Pulse_Pressure_mmHg"] / 3
-)
 
 with st.sidebar:
     st.markdown("---")
@@ -98,8 +89,6 @@ with st.sidebar:
         "filter_gender": sorted(df["Gender"].dropna().unique().tolist()),
         "filter_age": sorted(df["Age_Group"].dropna().unique().tolist()),
         "filter_bmi": sorted(df["BMI_Category"].dropna().unique().tolist()),
-        "filter_bp": sorted(df["BP_Category"].dropna().unique().tolist()),
-        "filter_htn": sorted(df["Hypertension"].dropna().unique().tolist()),
         "filter_salt": sorted(df["Salt_Intake"].dropna().unique().tolist()),
         "filter_activity": sorted(df["Physical_Activity"].dropna().unique().tolist()),
         "filter_smoking": sorted(df["Smoking_Status"].dropna().unique().tolist()),
@@ -113,14 +102,10 @@ with st.sidebar:
     gender_options = sorted(df["Gender"].dropna().unique().tolist())
     age_options = sorted(df["Age_Group"].dropna().unique().tolist())
     bmi_options = sorted(df["BMI_Category"].dropna().unique().tolist())
-    bp_options = sorted(df["BP_Category"].dropna().unique().tolist())
-    htn_options = sorted(df["Hypertension"].dropna().unique().tolist())
 
     genders = st.multiselect("Gender", gender_options, default=gender_options, key="filter_gender")
     age_groups = st.multiselect("Age group", age_options, default=age_options, key="filter_age")
     bmi_categories = st.multiselect("BMI category", bmi_options, default=bmi_options, key="filter_bmi")
-    bp_categories = st.multiselect("Blood pressure category", bp_options, default=bp_options, key="filter_bp")
-    htn_status = st.multiselect("Hypertension status", htn_options, default=htn_options, key="filter_htn")
 
     st.markdown("**Lifestyle filters**")
     salt_options = sorted(df["Salt_Intake"].dropna().unique().tolist())
@@ -131,14 +116,13 @@ with st.sidebar:
     activity = st.multiselect("Physical activity", activity_options, default=activity_options, key="filter_activity")
     smoking = st.multiselect("Smoking status", smoking_options, default=smoking_options, key="filter_smoking")
     stress = st.multiselect("Stress level", stress_options, default=stress_options, key="filter_stress")
-    st.caption("All options are selected initially. Clear selections to narrow the dashboard.")
+    st.caption("All options are selected initially. Clear selections to narrow the dashboard. "
+               "Hypertension status and BP category are not sidebar filters so the outcome summary is not directly filtered by its own outcome labels.")
 
 filtered = df[
     df["Gender"].isin(genders)
     & df["Age_Group"].isin(age_groups)
     & df["BMI_Category"].isin(bmi_categories)
-    & df["BP_Category"].isin(bp_categories)
-    & df["Hypertension"].isin(htn_status)
     & df["Salt_Intake"].isin(salt)
     & df["Physical_Activity"].isin(activity)
     & df["Smoking_Status"].isin(smoking)
@@ -177,7 +161,7 @@ st.caption(
     "Filter summary: "
     + ", ".join([
         f"Gender: {len(genders)} selected", f"Age groups: {len(age_groups)} selected",
-        f"BMI groups: {len(bmi_categories)} selected", f"BP categories: {len(bp_categories)} selected",
+        f"BMI groups: {len(bmi_categories)} selected",
         f"Lifestyle groups: salt {len(salt)}, activity {len(activity)}, smoking {len(smoking)}, stress {len(stress)}"
     ])
 )
@@ -220,8 +204,7 @@ with data_overview_tab:
             "Lifestyle": ["Salt_Intake", "Physical_Activity", "Alcohol_Consumption",
                           "Smoking_Status", "Stress_Level", "Sleep_Hours"],
             "Clinical": ["Creatinine_mg_dL", "Fasting_Glucose_mg_dL", "Cholesterol_mg_dL",
-                         "Systolic_BP_mmHg", "Diastolic_BP_mmHg", "BP_Category",
-                         "Pulse_Pressure_mmHg", "Mean_Arterial_Pressure_mmHg"],
+                         "Systolic_BP_mmHg", "Diastolic_BP_mmHg", "BP_Category"],
             "Target / family history": ["Hypertension", "Family_History_HTN"],
         }
         group_rows = []
@@ -247,13 +230,6 @@ with data_overview_tab:
         duplicate_mask = df.duplicated(keep=False)
         duplicate_rows_count = int(df.duplicated(keep="first").sum())
         rows_in_duplicate_groups = int(duplicate_mask.sum())
-        duplicate_groups = int(df.loc[duplicate_mask].drop_duplicates().shape[0] - df.loc[duplicate_mask].drop_duplicates().shape[0])
-        # Count exact duplicate groups by comparing unique repeated rows with the full duplicated-row set.
-        if rows_in_duplicate_groups:
-            duplicate_group_keys = df.loc[duplicate_mask].drop_duplicates()
-            duplicate_groups = len(duplicate_group_keys)
-        else:
-            duplicate_groups = 0
 
         dup_a, dup_b = st.columns(2)
         dup_a.metric("Repeated rows after first occurrence", f"{duplicate_rows_count:,}")
@@ -328,16 +304,6 @@ with data_overview_tab:
             profile_cols[3].metric("Mean BMI", f"{filtered['BMI'].mean():.1f}")
             st.caption(f"Gender composition in the current selection: {gender_summary}")
 
-            derived_left, derived_right = st.columns(2)
-            derived_left.metric("Mean pulse pressure", f"{filtered['Pulse_Pressure_mmHg'].mean():.1f} mmHg")
-            derived_right.metric("Mean estimated MAP", f"{filtered['Mean_Arterial_Pressure_mmHg'].mean():.1f} mmHg")
-            with st.expander("How are the additional blood pressure measures calculated?"):
-                st.markdown(
-                    "- **Pulse pressure:** systolic BP − diastolic BP.\n"
-                    "- **Estimated mean arterial pressure (MAP):** diastolic BP + (pulse pressure ÷ 3).\n\n"
-                    "These are derived descriptive features for population-level exploration, not diagnostic thresholds. "
-                    "The MAP formula is an approximation and should be interpreted cautiously."
-                )
 
             st.subheader("Hypertension overview")
             left, right = st.columns(2)
@@ -799,7 +765,7 @@ with interactive_tab:
             if heatmap_kind == "Numerical correlation":
                 heat_columns = st.multiselect(
                     "Numerical variables",
-                    ANALYSIS_NUMERIC_COLUMNS,
+                    NUMERIC_COLUMNS,
                     default=["Age", "BMI", "Sleep_Hours", "Fasting_Glucose_mg_dL",
                              "Cholesterol_mg_dL", "Systolic_BP_mmHg", "Diastolic_BP_mmHg"],
                     key="advanced_corr_columns",
@@ -878,7 +844,7 @@ with interactive_tab:
             st.subheader("Box plot comparison")
             box_variable = st.selectbox(
                 "Numerical variable",
-                ANALYSIS_NUMERIC_COLUMNS,
+                NUMERIC_COLUMNS,
                 index=1,
                 key="advanced_box_variable",
             )
@@ -900,8 +866,8 @@ with interactive_tab:
 
             st.divider()
             st.subheader("Interactive scatter plot")
-            scatter_x = st.selectbox("X-axis", ANALYSIS_NUMERIC_COLUMNS, index=0, key="advanced_scatter_x")
-            scatter_y = st.selectbox("Y-axis", ANALYSIS_NUMERIC_COLUMNS, index=7, key="advanced_scatter_y")
+            scatter_x = st.selectbox("X-axis", NUMERIC_COLUMNS, index=0, key="advanced_scatter_x")
+            scatter_y = st.selectbox("Y-axis", NUMERIC_COLUMNS, index=7, key="advanced_scatter_y")
             scatter_color = st.selectbox(
                 "Colour points by",
                 ["Hypertension", "BP_Category", "Gender", "BMI_Category", "Salt_Intake"],
