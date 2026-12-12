@@ -6,7 +6,7 @@ import streamlit as st
 from scipy.stats import chi2_contingency, mannwhitneyu
 
 st.set_page_config(page_title='Hypertension Data Explorer', page_icon='🩺', layout='wide')
-ROOT=Path(__file__).parent / "hypertension_cleaned_data.csv"
+ROOT=Path(__file__).parent
 #ROOT = Path(__file__).parent
 NUM = ['Age','BMI','Waist_Circumference_cm','Sleep_Hours','Creatinine_mg_dL','Fasting_Glucose_mg_dL','Cholesterol_mg_dL','Systolic_BP_mmHg','Diastolic_BP_mmHg']
 ORDER = {'Age_Group':['18-30','31-40','41-50','51-60','60+'],'Gender':['Female','Male'],'BMI_Category':['Underweight','Normal','Overweight','Obese'],'Salt_Intake':['Low','Normal','High','Very High'],'Physical_Activity':['Sedentary','Light','Moderate','Active'],'Smoking_Status':['Never','Former','Current'],'Alcohol_Consumption':['Occasional','Moderate','Heavy','Not Reported'],'Stress_Level':['Low','Moderate','High','Very High'],'Family_History_HTN':['No','Yes'],'Hypertension':['No','Yes'],'BP_Category':['Normal','Elevated','Stage 1 Hypertension','Stage 2 Hypertension']}
